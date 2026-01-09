@@ -1,0 +1,52 @@
+{
+  "name": "WWAuto",
+  "description": "Browser automation tool for integrating PICS image system with AI art generation platforms.",
+  "version": "1.4",
+  "manifest_version": 3,
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "sidePanel",
+    "debugger",
+    "scripting",
+    "storage"
+  ],
+  "incognito": "split",
+  "background": {
+    "service_worker": "./scripts/worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["./scripts/content/autoUpload.js"],
+      "run_at": "document_end",
+      "all_frames": false
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "*.wasm"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "action": {
+    "default_icon": "icon128.png",
+    "default_title": "WWAuto"
+  },
+  "side_panel": {
+    "default_path": "./index.html"
+  },
+  "icons": {
+    "128": "icon128.png"
+  }
+}
