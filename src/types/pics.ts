@@ -36,6 +36,7 @@ export interface PicsSearchParams {
   page?: number;
   pageSize?: number;
   sort?: string;
+  catalog?: string;
 }
 
 export interface PicsSearchResponse {
@@ -92,6 +93,7 @@ export interface PicsUploadMetadata {
   settings?: PicsSettings;
   tags?: string[];
   filename?: string;
+  catalog?: string;
 }
 
 export interface PicsAPIConfig {
@@ -107,6 +109,18 @@ export interface PicsAPIConfig {
   uploadUrlSuffix?: string;
   minImageWidth?: number;
   minImageHeight?: number;
+  urlWhitelist?: string[];
+  libCatalog?: string;
+}
+
+export interface DetectedImage {
+  url: string;
+  source: string; // page title or url
+  width?: number;
+  height?: number;
+  lastDetected?: number;
+  blob?: Blob; // Optional locally stored blob for upload
+  base64?: string; // Base64 data for display/upload
 }
 
 export interface PicsQueueTask {

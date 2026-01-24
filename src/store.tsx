@@ -6,6 +6,7 @@ import type {
   PicsQueueTask,
   PicsAPIConfig,
   PicsSearchParams,
+  DetectedImage,
 } from './types/pics';
 import { getPicsAPI, initPicsAPI } from './utils/picsApi';
 
@@ -15,6 +16,7 @@ const { create } = Z;
 const PICS_CONFIG_KEY = 'wwauto-pics-config';
 const PICS_IMAGES_KEY = 'wwauto-pics-images';
 const PICS_QUEUE_KEY = 'wwauto-pics-queue';
+const PICS_FAVORITES_KEY = 'wwauto-pics-favorites';
 
 /**
  * PICS Store
@@ -38,13 +40,15 @@ export const usePicsStore = create<{
   totalPages: number;
   totalImages: number;
   currentPage: number;
+  currentPage: number;
+  currentCatalog: string;
+  detectedImages: DetectedImage[];
 
-  // Queue
-  queue: PicsQueueTask[];
-  isProcessingQueue: boolean;
+  // Logs
+  uploadLogs: string[];
 
-  // Recent uploads (for File tab preview)
-  recentUploads: PicsImage[];
+  // Favorites
+  favorites: PicsImage[];
 
   // Actions
   initialize: () => Promise<void>;
@@ -53,18 +57,20 @@ export const usePicsStore = create<{
   searchImages: (params: PicsSearchParams) => Promise<void>;
   setSearchQuery: (query: string) => void;
   goToPage: (page: number) => Promise<void>;
-  addToQueue: (image: PicsImage) => void;
-  removeFromQueue: (taskId: string) => void;
-  clearQueue: () => void;
-  processQueue: () => Promise<void>;
-  uploadImage: (file: File, prompt: string) => Promise<{ success: boolean; imageUrl?: string; thumbUrl?: string; error?: string }>;
-  addRecentUpload: (image: PicsImage) => void;
-  updateImage: (id: string, data: { title?: string; tags?: string[]; meta?: Record<string, any> }) => Promise<{ success: boolean; error?: string }>;
+  uploadImage: (file: File, prompt: string, catalog?: string) => Promise<{ success: boolean; imageUrl?: string; thumbUrl?: string; error?: string }>;
+  toggleFavorite: (image: PicsImage) => void;
+  toggleFavorite: (image: PicsImage) => void;
+  updateImage: (id: string, data: { title?: string; tags?: string[]; catalog?: string; meta?: Record<string, any> }) => Promise<{ success: boolean; error?: string }>;
   deleteImage: (id: string) => Promise<{ success: boolean; error?: string }>;
+  deleteImage: (id: string) => Promise<{ success: boolean; error?: string }>;
+  addLog: (message: string) => void;
+  setCurrentCatalog: (catalog: string) => void;
+  addDetectedImage: (image: DetectedImage) => void;
 }>((set, get) => ({
   // Initial state
   config: null,
   images: [],
+  detectedImages: [],
   isLoadingImages: false,
   page: 1,
   pageSize: 20,
@@ -74,9 +80,23 @@ export const usePicsStore = create<{
   totalPages: 0,
   totalImages: 0,
   currentPage: 1,
-  queue: [],
-  isProcessingQueue: false,
-  recentUploads: [],
+  currentCatalog: 'upload', // Default, will be updated by config or UI
+  uploadLogs: [],
+  favorites: [],
+
+  addDetectedImage: (image: DetectedImage) => {
+    const state = get();
+    // Avoid duplicates based on URL
+    if (state.detectedImages.some(img => img.url === image.url)) {
+      return;
+    }
+    const newImages = [image, ...state.detectedImages].slice(0, 50);
+    set({ detectedImages: newImages });
+  },
+
+  setCurrentCatalog: (catalog: string) => {
+    set({ currentCatalog: catalog });
+  },
 
   setConfig: async (config: PicsAPIConfig) => {
     try {
@@ -84,6 +104,8 @@ export const usePicsStore = create<{
       set({ config });
       // Re-initialize API with new config
       initPicsAPI(config);
+      // Update current catalog if we are default
+      // Actually MainTabs will handle switching.
     } catch (error) {
       console.error('[PICS Store] Failed to save config:', error);
     }
@@ -105,10 +127,10 @@ export const usePicsStore = create<{
         initPicsAPI(parsedConfig);
       }
 
-      // Load queue from localStorage
-      const savedQueue = localStorage.getItem(PICS_QUEUE_KEY);
-      if (savedQueue) {
-        set({ queue: JSON.parse(savedQueue) });
+      // Load favorites from localStorage
+      const savedFavorites = localStorage.getItem(PICS_FAVORITES_KEY);
+      if (savedFavorites) {
+        set({ favorites: JSON.parse(savedFavorites) });
       }
 
       set({ isInitialized: true });
@@ -116,6 +138,14 @@ export const usePicsStore = create<{
       console.error('[PICS Store] Failed to initialize:', error);
       set({ isInitialized: true });
     }
+  },
+
+  addLog: (message: string) => {
+      const state = get();
+      const time = new Date().toLocaleTimeString();
+      const log = `[${time}] ${message}`;
+      const newLogs = [log, ...state.uploadLogs].slice(0, 20);
+      set({ uploadLogs: newLogs });
   },
 
   loadMoreImages: async () => {
@@ -128,7 +158,12 @@ export const usePicsStore = create<{
 
     try {
       const api = getPicsAPI();
-      const response = await api.getImages(state.page, state.pageSize);
+      const response = await api.searchImages({
+          page: state.page,
+          pageSize: state.pageSize,
+          title: state.searchQuery,
+          catalog: state.currentCatalog
+      });
 
       set({
         images: [...state.images, ...response.images],
@@ -169,6 +204,7 @@ export const usePicsStore = create<{
       const response = await api.searchImages({
         ...params,
         pageSize: params.pageSize ?? 20,
+        catalog: params.catalog || get().currentCatalog,
       });
 
       set({
@@ -203,155 +239,51 @@ export const usePicsStore = create<{
     await get().searchImages(searchParams);
   },
 
-  addToQueue: (image: PicsImage) => {
-    const state = get();
-    const task: PicsQueueTask = {
-      id: `task-${Date.now()}-${image.id}`,
-      imageId: image.id,
-      image,
-      status: 'pending',
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-
-    const newQueue = [...state.queue, task];
-    set({ queue: newQueue });
-
-    // Persist to localStorage
-    try {
-      localStorage.setItem(PICS_QUEUE_KEY, JSON.stringify(newQueue));
-    } catch (error) {
-      console.error('[PICS Store] Failed to save queue:', error);
-    }
-  },
-
-  removeFromQueue: (taskId: string) => {
-    const state = get();
-    const newQueue = state.queue.filter((task) => task.id !== taskId);
-    set({ queue: newQueue });
-
-    // Persist to localStorage
-    try {
-      localStorage.setItem(PICS_QUEUE_KEY, JSON.stringify(newQueue));
-    } catch (error) {
-      console.error('[PICS Store] Failed to save queue:', error);
-    }
-  },
-
-  clearQueue: () => {
-    set({ queue: [] });
-    try {
-      localStorage.removeItem(PICS_QUEUE_KEY);
-    } catch (error) {
-      console.error('[PICS Store] Failed to clear queue:', error);
-    }
-  },
-
-  processQueue: async () => {
-    const state = get();
-    if (state.isProcessingQueue || state.queue.length === 0) {
-      return;
-    }
-
-    set({ isProcessingQueue: true });
-
-    // Process pending tasks one by one
-    const pendingTasks = state.queue.filter((t) => t.status === 'pending');
-
-    for (const task of pendingTasks) {
-      // Update task status to running
-      set({
-        queue: state.queue.map((t) =>
-          t.id === task.id ? { ...t, status: 'running' as const, updatedAt: Date.now() } : t,
-        ),
-      });
-
-      try {
-        // TODO: Implement actual processing logic
-        // This will involve:
-        // 1. Getting the current active tab
-        // 2. Injecting the prompt into Davinci.ai
-        // 3. Uploading the reference image
-        // 4. Clicking generate
-        // 5. Waiting for completion
-        // 6. Saving the result back to PICS
-
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-
-        // Update task status to completed
-        set({
-          queue: get().queue.map((t) =>
-            t.id === task.id
-              ? { ...t, status: 'completed' as const, updatedAt: Date.now() }
-              : t,
-          ),
-        });
-      } catch (error) {
-        console.error('[PICS Store] Failed to process task:', task.id, error);
-        set({
-          queue: get().queue.map((t) =>
-            t.id === task.id
-              ? {
-                  ...t,
-                  status: 'failed' as const,
-                  error: error instanceof Error ? error.message : 'Unknown error',
-                  updatedAt: Date.now(),
-                }
-              : t,
-          ),
-        });
-      }
-    }
-
-    set({ isProcessingQueue: false });
-
-    // Persist updated queue
-    try {
-      localStorage.setItem(PICS_QUEUE_KEY, JSON.stringify(get().queue));
-    } catch (error) {
-      console.error('[PICS Store] Failed to save queue:', error);
-    }
-  },
-
-  uploadImage: async (file: File, prompt: string) => {
+  uploadImage: async (file: File, prompt: string, catalog?: string) => {
     try {
       const api = getPicsAPI();
-      const result = await api.uploadImage(file, { prompt });
+      const targetCatalog = catalog || get().currentCatalog;
+      const result = await api.uploadImage(file, { prompt, catalog: targetCatalog });
 
       if (result.success && result.imageUrl) {
-        // Create a new PicsImage entry for the uploaded image
-        const newImage: PicsImage = {
-          id: `upload-${Date.now()}`,
-          url: result.imageUrl,
-          thumbnail: result.thumbUrl || result.imageUrl,
-          prompt,
-          createdAt: Date.now(),
-          filename: file.name,
-          size: file.size,
-          mimetype: file.type,
-        };
-
-        // Add to recent uploads
-        get().addRecentUpload(newImage);
+        get().addLog(`Success: ${file.name}`);
+      } else {
+        get().addLog(`Failed: ${file.name} - ${result.error || 'Unknown'}`);
       }
 
       return result;
     } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unknown upload error';
       console.error('[PICS Store] Failed to upload image:', error);
+      get().addLog(`Error: ${file.name} - ${msg}`);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown upload error',
+        error: msg,
       };
     }
   },
 
-  addRecentUpload: (image: PicsImage) => {
+  toggleFavorite: (image: PicsImage) => {
     const state = get();
-    const newUploads = [image, ...state.recentUploads].slice(0, 10); // Keep only last 10
-    set({ recentUploads: newUploads });
+    const isFavorite = state.favorites.some((fav) => fav.id === image.id);
+    let newFavorites: PicsImage[];
+
+    if (isFavorite) {
+      newFavorites = state.favorites.filter((fav) => fav.id !== image.id);
+    } else {
+      newFavorites = [image, ...state.favorites];
+    }
+
+    set({ favorites: newFavorites });
+
+    try {
+      localStorage.setItem(PICS_FAVORITES_KEY, JSON.stringify(newFavorites));
+    } catch (error) {
+      console.error('[PICS Store] Failed to save favorites:', error);
+    }
   },
 
-  updateImage: async (id: string, data: { title?: string; tags?: string[]; meta?: Record<string, any> }) => {
+  updateImage: async (id: string, data: { title?: string; tags?: string[]; catalog?: string; meta?: Record<string, any> }) => {
     try {
       const api = getPicsAPI();
       const result = await api.updateImage(id, data);
@@ -365,6 +297,7 @@ export const usePicsStore = create<{
                 ...img,
                 ...(data.title && { prompt: data.title }),
                 ...(data.tags && { tags: data.tags }),
+                ...(data.catalog && { settings: { ...img.settings, catalog: data.catalog } }),
               }
             : img,
         );

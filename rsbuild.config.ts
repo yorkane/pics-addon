@@ -1,29 +1,29 @@
-import path from 'node:path';
-import { defineConfig } from '@rsbuild/core';
-import { pluginLess } from '@rsbuild/plugin-less';
-import { pluginNodePolyfill } from '@rsbuild/plugin-node-polyfill';
-import { pluginReact } from '@rsbuild/plugin-react';
-import { pluginSvgr } from '@rsbuild/plugin-svgr';
+import path from "node:path";
+import { defineConfig } from "@rsbuild/core";
+import { pluginLess } from "@rsbuild/plugin-less";
+import { pluginNodePolyfill } from "@rsbuild/plugin-node-polyfill";
+import { pluginReact } from "@rsbuild/plugin-react";
+import { pluginSvgr } from "@rsbuild/plugin-svgr";
 
 const commonIgnoreWarnings = [];
 
 // Local version for standalone build
-const version = '1.0.0';
+const version = "1.0.0";
 
 // Load environment variables
-const PICS_UPLOAD_CATALOG = process.env.PICS_UPLOAD_CATALOG || 'upload';
-const PICS_UPLOADER_NAME = process.env.PICS_UPLOADER_NAME || 'auto-upload';
+const PICS_UPLOAD_CATALOG = process.env.PICS_UPLOAD_CATALOG || "upload";
+const PICS_UPLOADER_NAME = process.env.PICS_UPLOADER_NAME || "auto-upload";
 
 export default defineConfig({
   tools: {
     rspack: {
       watchOptions: {
         ignored: [
-          '**/.git/**',
-          '**/web-ext-profile/**',
-          '**/extension_output/**',
-          'dist/**', // Only ignore THIS app's dist folder, not workspace packages
-          '**/node_modules/**',
+          "**/.git/**",
+          "**/web-ext-profile/**",
+          "**/extension_output/**",
+          "dist/**", // Only ignore THIS app's dist folder, not workspace packages
+          "**/node_modules/**",
         ],
       },
       ignoreWarnings: commonIgnoreWarnings,
@@ -33,30 +33,28 @@ export default defineConfig({
     web: {
       source: {
         entry: {
-          index: './src/index.tsx',
-          popup: './src/extension/popup/index.tsx',
+          index: "./src/index.tsx",
+          popup: "./src/extension/popup/index.tsx",
         },
-        htmlTemplate: './src/index.html',
+        htmlTemplate: "./src/index.html",
       },
       output: {
-        target: 'web',
+        target: "web",
         sourceMap: true,
       },
     },
     iife: {
       source: {
         entry: {
-          worker: './src/scripts/worker.ts',
-          'stop-water-flow': './src/scripts/stop-water-flow.ts',
-          'water-flow': './src/scripts/water-flow.ts',
-          'content/autoUpload': './src/scripts/content/autoUpload.ts',
+          worker: "./src/scripts/worker.ts",
+          "content/autoUpload": "./src/scripts/content/autoUpload.ts",
         },
       },
       output: {
-        target: 'web-worker',
+        target: "web-worker",
         sourceMap: true,
         filename: {
-          js: '../../scripts/[name].js',
+          js: "../../scripts/[name].js",
         },
       },
     },
@@ -66,23 +64,11 @@ export default defineConfig({
     lazyCompilation: false, // Disable lazy compilation for Chrome extension compatibility
   },
   output: {
-    polyfill: 'entry',
+    polyfill: "entry",
     injectStyles: true,
-    copy: [
-      { from: './static', to: './' },
-      // Note: These paths are for the original monorepo structure
-      // For standalone build, we'll skip copying workspace files
-      // {
-      //   from: path.resolve(__dirname, './packages/@midscene/shared/dist-inspect'),
-      //   to: 'scripts',
-      // },
-      // {
-      //   from: path.resolve(__dirname, './packages/@midscene/recorder/dist/recorder-iife.js'),
-      //   to: 'scripts',
-      // },
-    ],
+    copy: [{ from: "./static", to: "./" }],
     sourceMap: true,
-    externals: ['sharp'],
+    externals: ["sharp"],
   },
   source: {
     define: {
@@ -93,8 +79,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      react: path.resolve(__dirname, 'node_modules/react'),
-      'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
+      react: path.resolve(__dirname, "node_modules/react"),
+      "react-dom": path.resolve(__dirname, "node_modules/react-dom"),
     },
   },
   plugins: [

@@ -1,12 +1,15 @@
 node_modules
-dist
+# dist
 .vscode
 .extension_output
 .env
 .env.local
 .env.*.local
 .zip
+/bak
+/dist
 /static/fonts
+/extension_output
 # Logs
 logs
 *.log
@@ -89,7 +92,7 @@ out
 
 # Nuxt.js build / generate output
 .nuxt
-dist
+# dist
 
 # Gatsby files
 .cache/

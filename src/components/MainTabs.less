@@ -92,13 +92,10 @@
 // ============================================================================
 // Search Tab - 重构版
 // ============================================================================
-.search-tab {
-  // 使用 CSS Grid 实现三段式布局：header + scrollable + footer
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  height: 100%;
-  overflow: hidden;
-
+// ============================================================================
+// Shared Gallery Styles
+// ============================================================================
+.gallery-shared-styles() {
   // 固定高度的搜索栏
   .search-bar {
     padding: 8px 12px;
@@ -155,38 +152,20 @@
     }
   }
 
-  // 固定高度的分页器
-  .pagination-wrapper {
-    grid-row: 3;
-    padding: 8px 12px;
-    background: #fff;
-    border-top: 1px solid #f0f0f0;
-    display: flex;
-    justify-content: center;
-
-    .ant-pagination {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-  }
-
   // 图片网格 - 使用 CSS Grid 响应式布局
   .image-grid {
     display: grid;
-    // 响应式布局：根据容器宽度自动调整列数
-    // 最小卡片宽度 280px，自动填充可用空间
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    // 响应式布局：调小最小宽度以在有限空间显示更多列
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap: 8px;
     padding: 0 4px;
 
-    // 确保网格不会导致溢出
     align-content: start;
   }
 
   // 图片卡片
   .image-card {
-    width: 100%; // 占据网格单元格的完整宽度
+    width: 100%;
     break-inside: avoid;
 
     .ant-card-body {
@@ -195,7 +174,7 @@
 
     .image-cover {
       position: relative;
-      height: 140px; // 增加高度以更好展示图片
+      height: 120px; // 稍微减小高度以适配更密的网格
       overflow: hidden;
       cursor: pointer;
       background: #f5f5f5;
@@ -203,10 +182,55 @@
       align-items: center;
       justify-content: center;
 
-      .thumbnail {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
+      // 悬浮操作栏 (Edit/Delete/Favorite)
+      .overlay-actions {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        display: flex;
+        flex-direction: row;
+        gap: 4px;
+        z-index: 10;
+
+        .ant-btn {
+          opacity: 0; // 默认隐藏
+          transition: all 0.2s ease;
+          border: none;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+          background: rgba(255, 255, 255, 0.9);
+          border-radius: 50%; // 圆形按钮
+          width: 24px;
+          height: 24px;
+          padding: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+
+          // 图标大小调整
+          .anticon {
+            font-size: 14px;
+          }
+
+          &:hover {
+            background: #fff;
+            transform: scale(1.1);
+          }
+
+          // 激活的收藏按钮始终显示
+          &.active-favorite {
+            opacity: 1;
+
+            .anticon {
+              color: #faad14;
+            }
+          }
+        }
+      }
+
+      &:hover {
+        .overlay-actions .ant-btn {
+          opacity: 1;
+        }
       }
     }
 
@@ -228,12 +252,14 @@
         display: flex;
         flex-wrap: wrap;
         gap: 2px;
+        max-height: 20px;
+        overflow: hidden;
 
         .ant-tag {
           margin: 0;
-          font-size: 11px;
+          font-size: 10px;
           padding: 0 4px;
-          line-height: 18px;
+          line-height: 16px;
         }
       }
 
@@ -244,17 +270,58 @@
 
         .ant-btn {
           flex: 1;
-          font-size: 12px;
-          padding: 0 8px;
-          height: 24px;
+          font-size: 11px;
+          padding: 0 4px;
+          height: 22px;
 
           .anticon {
-            font-size: 12px;
+            font-size: 11px;
           }
         }
       }
     }
   }
+}
+
+// ============================================================================
+// Search Tab - 重构版
+// ============================================================================
+.search-tab {
+  // 使用 CSS Grid 实现三段式布局：header + scrollable + footer
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  overflow: hidden;
+
+  .gallery-shared-styles();
+
+  // 固定高度的分页器
+  .pagination-wrapper {
+    grid-row: 3;
+    padding: 8px 12px;
+    background: #fff;
+    border-top: 1px solid #f0f0f0;
+    display: flex;
+    justify-content: center;
+
+    .ant-pagination {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+  }
+}
+
+// ============================================================================
+// My Tab (Favorites)
+// ============================================================================
+.my-tab {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  overflow: hidden;
+
+  .gallery-shared-styles();
 }
 
 // ============================================================================
@@ -480,4 +547,12 @@
       border-radius: 6px;
     }
   }
+}
+
+// ============================================================================
+// Override Ant Design Message Position
+// ============================================================================
+.ant-message {
+  top: auto !important;
+  bottom: 24px !important;
 }

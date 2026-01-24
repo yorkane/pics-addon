@@ -111,7 +111,7 @@ export class PicsAPI {
       // Build filter object for NocoBase API
       // Only search title field with $includes operator
       // Note: URLSearchParams will auto-encode, so don't use encodeURIComponent
-      const searchCatalog = this.config.searchCatalog || import.meta.env.PICS_SEARCH_CATALOG || 'comfyui';
+      const searchCatalog = params.catalog || this.config.searchCatalog || import.meta.env.PICS_SEARCH_CATALOG || 'comfyui';
       let filterObj: Record<string, any> = {
         $and: [
           {catalog: {"$eq": searchCatalog}},
@@ -203,6 +203,7 @@ export class PicsAPI {
     data: {
       title?: string;
       tags?: string[];
+      catalog?: string;
       meta?: Record<string, any>;
     },
   ): Promise<{ success: boolean; error?: string }> {
@@ -332,7 +333,7 @@ export class PicsAPI {
     console.log('[PICS API] Upload URL:', uploadUrl);
 
     // Get catalog from config or use default
-    const catalog = this.config.uploadCatalog || import.meta.env.PICS_UPLOAD_CATALOG || 'upload';
+    const catalog = metadata.catalog || this.config.uploadCatalog || import.meta.env.PICS_UPLOAD_CATALOG || 'upload';
     const uploaderName = this.config.uploaderName || 'anonymous';
     const urlSuffix = this.config.uploadUrlSuffix || import.meta.env.PICS_UPLOAD_URL_SUFFIX || 'noco';
 
